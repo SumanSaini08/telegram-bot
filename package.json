@@ -1,0 +1,20 @@
+{
+  "name": "telegram-agent-bot",
+  "version": "1.0.0",
+  "description": "Telegram bot jo commands leta hai, hello/greetings ka reply deta hai, aur group/channel me scheduled posts bhejta hai",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "telegraf": "^4.16.3",
+    "node-cron": "^3.0.3",
+    "dotenv": "^16.4.5",
+    "@supabase/supabase-js": "^2.45.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}
