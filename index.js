@@ -1,3 +1,8 @@
+const express = require('express');
+const app = express();
+app.get('/', (req, res) => res.send('Bot is running!'));
+app.listen(process.env.PORT || 3000, () => console.log('Web server started'));
+
 // ==========================================================
 // Telegram Agent Bot
 // - "hello" jaise messages ka reply karta hai (ya Groq AI se smart reply)
@@ -399,10 +404,7 @@ bot.on('text', async (ctx) => {
     }
   }
 
-  // Poora kaam try/catch me - agar kahin bhi error aaye, bot chup
-  // nahi rahega, user ko turant bata dega (aur bot.catch bhi backup hai)
   try {
-    // Pichli 3 din ki baatcheet load karo
     const history = await loadRecentHistory(ctx.from.id);
 
     if (isOwner(ctx) && config.groupId) {
@@ -410,14 +412,13 @@ bot.on('text', async (ctx) => {
       console.log('🧠 [DEBUG] Intent samjha gaya:', JSON.stringify(intent));
       const userId = ctx.from.id;
 
-      // --- 1. Sirf DHUNDH KE DIKHAO, post mat karo ---
       if (intent.action === 'search' && intent.query) {
         await ctx.reply('🔎 Dhundh raha hoon...');
         const prepared = await prepareJobPost(intent.query);
         if (!prepared) {
           return ctx.reply('❌ Koi jobs nahi mile, ya SERPAPI_KEY set nahi hai.');
         }
-        pendingPosts.set(userId, prepared); // yaad rakho, jab tak "post karo" na bole
+        pendingPosts.set(userId, prepared);
         await sendContentWithImage(ctx.chat.id, prepared.text, prepared.imageUrl);
         const followUp = 'Yeh maine sirf aapko dikhaya hai, channel me post NAHI kiya. Agar isse post karna hai to bolein "isko post kar do".';
         await saveMessage(userId, ctx.chat.id, 'user', ctx.message.text);
@@ -425,7 +426,6 @@ bot.on('text', async (ctx) => {
         return ctx.reply(followUp);
       }
 
-      // --- 2. Pehle dikhaya gaya content ab POST karo ---
       if (intent.action === 'confirmpost') {
         const prepared = pendingPosts.get(userId);
         if (!prepared) {
@@ -439,7 +439,6 @@ bot.on('text', async (ctx) => {
         return ctx.reply(reply);
       }
 
-      // --- 2b. Chal rahe schedule ko cancel/band karna ---
       if (intent.action === 'cancelschedule') {
         let reply;
         if (schedules.length === 0) {
@@ -489,7 +488,6 @@ bot.on('text', async (ctx) => {
         return ctx.reply(reply, { parse_mode: 'Markdown' });
       }
 
-      // --- 3. Turant (ya X second/minute baad) dhundh kar post kar do ---
       if (intent.action === 'jobpostnow' && intent.query) {
         if (intent.delaySeconds && intent.delaySeconds > 0) {
           const reply = `⏳ Theek hai, ${intent.delaySeconds} second baad "${intent.query}" ke jobs dhundh kar post kar dunga.`;
@@ -512,7 +510,6 @@ bot.on('text', async (ctx) => {
         return ctx.reply(reply);
       }
 
-      // --- 4. Roz/kisi time par, YA har X minute baad, naye jobs post karte raho ---
       if (intent.action === 'jobschedule' && intent.query && intent.everyMinutes) {
         const cronExpr = `*/${intent.everyMinutes} * * * *`;
         const schedule = await createSchedule(cronExpr, `${JOBS_MARKER}${intent.query}`, config.groupId);
@@ -537,7 +534,6 @@ bot.on('text', async (ctx) => {
         }
       }
 
-      // --- 5. Aapka apna diya hua exact text - turant ya X second/minute baad ---
       if (intent.action === 'postnow' && intent.message) {
         if (intent.delaySeconds && intent.delaySeconds > 0) {
           const reply = `⏳ Theek hai, ${intent.delaySeconds} second baad post kar dunga:\n"${intent.message}"`;
@@ -557,7 +553,6 @@ bot.on('text', async (ctx) => {
         return ctx.reply(reply);
       }
 
-      // --- 6. Exact text - kisi time par, YA har X minute baad ---
       if (intent.action === 'schedule' && intent.message && intent.everyMinutes) {
         const cronExpr = `*/${intent.everyMinutes} * * * *`;
         const schedule = await createSchedule(cronExpr, intent.message, config.groupId);
@@ -576,67 +571,3 @@ bot.on('text', async (ctx) => {
             ? `${intent.day}/${intent.month} ko ${intent.hour}:${String(intent.minute).padStart(2, '0')} baje`
             : `roz ${intent.hour}:${String(intent.minute).padStart(2, '0')} baje`;
           const reply = `✅ Schedule ban gaya — ${kab} yeh post jayega:\n"${intent.message}"`;
-          await saveMessage(userId, ctx.chat.id, 'user', ctx.message.text);
-          await saveMessage(userId, ctx.chat.id, 'assistant', reply);
-          return ctx.reply(reply);
-        }
-      }
-    }
-
-    // --- Safety net: agar job/naukri ke baare me lag raha hai lekin
-    // upar koi bhi action match nahi hua, to Groq ko fake details
-    // banane se roko - seedha real search karke dikhao ---
-    const jobKeywords = /naukri|vacancy|job|banking job|sarkari|recruit|bharti/i;
-    if (isOwner(ctx) && config.groupId && jobKeywords.test(ctx.message.text)) {
-      await ctx.reply('🔎 Dhundh raha hoon...');
-      const prepared = await prepareJobPost(ctx.message.text);
-      if (prepared) {
-        pendingPosts.set(ctx.from.id, prepared);
-        await sendContentWithImage(ctx.chat.id, prepared.text, prepared.imageUrl);
-        const followUp = 'Yeh maine sirf aapko dikhaya hai, post NAHI kiya. Post karne ke liye bolein "isko post kar do".';
-        await saveMessage(ctx.from.id, ctx.chat.id, 'user', ctx.message.text);
-        await saveMessage(ctx.from.id, ctx.chat.id, 'assistant', prepared.text + '\n\n' + followUp);
-        return ctx.reply(followUp);
-      }
-    }
-
-    // --- Warna normal AI chat ---
-    const aiReply = await getAIReply(ctx.message.text, history);
-    if (aiReply) {
-      await saveMessage(ctx.from.id, ctx.chat.id, 'user', ctx.message.text);
-      await saveMessage(ctx.from.id, ctx.chat.id, 'assistant', aiReply);
-      return ctx.reply(aiReply);
-    }
-
-    ctx.reply('Samajh nahi aaya 🤔 /help likhein commands dekhne ke liye.');
-  } catch (e) {
-    console.error('❌ Text handler me error:', e.message);
-    ctx.reply('⚠️ Kuch technical dikkat aa gayi. Dobara try karein.');
-  }
-});
-
-// ================= STARTUP =================
-async function main() {
-  console.log('⏳ Supabase se data load ho raha hai...');
-  config = await loadConfig();
-  schedules = await loadSchedules();
-  schedules.forEach(startScheduleTask);
-  console.log(`✅ ${schedules.length} schedule(s) load ho gaye.`);
-
-  await bot.launch();
-  console.log('🚀 Bot start ho gaya! Telegram par jaake test karein.');
-
-  // Roz raat 3 baje 3 din se purani chat history clean karo
-  cron.schedule('0 3 * * *', () => {
-    cleanupOldHistory();
-    console.log('🧹 Purani chat history clean kar di gayi.');
-  });
-}
-
-main().catch((e) => {
-  console.error('❌ Bot start nahi ho paaya:', e.message);
-  process.exit(1);
-});
-
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
