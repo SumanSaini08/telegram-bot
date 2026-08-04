@@ -571,3 +571,62 @@ bot.on('text', async (ctx) => {
             ? `${intent.day}/${intent.month} ko ${intent.hour}:${String(intent.minute).padStart(2, '0')} baje`
             : `roz ${intent.hour}:${String(intent.minute).padStart(2, '0')} baje`;
           const reply = `✅ Schedule ban gaya — ${kab} yeh post jayega:\n"${intent.message}"`;
+          await saveMessage(userId, ctx.chat.id, 'user', ctx.message.text);
+          await saveMessage(userId, ctx.chat.id, 'assistant', reply);
+          return ctx.reply(reply);
+        }
+      }
+    }
+
+    const jobKeywords = /naukri|vacancy|job|banking job|sarkari|recruit|bharti/i;
+    if (isOwner(ctx) && config.groupId && jobKeywords.test(ctx.message.text)) {
+      await ctx.reply('🔎 Dhundh raha hoon...');
+      const prepared = await prepareJobPost(ctx.message.text);
+      if (prepared) {
+        pendingPosts.set(ctx.from.id, prepared);
+        await sendContentWithImage(ctx.chat.id, prepared.text, prepared.imageUrl);
+        const followUp = 'Yeh maine sirf aapko dikhaya hai, post NAHI kiya. Post karne ke liye bolein "isko post kar do".';
+        await saveMessage(ctx.from.id, ctx.chat.id, 'user', ctx.message.text);
+        await saveMessage(ctx.from.id, ctx.chat.id, 'assistant', prepared.text + '\n\n' + followUp);
+        return ctx.reply(followUp);
+      }
+    }
+
+    const aiReply = await getAIReply(ctx.message.text, history);
+    if (aiReply) {
+      await saveMessage(ctx.from.id, ctx.chat.id, 'user', ctx.message.text);
+      await saveMessage(ctx.from.id, ctx.chat.id, 'assistant', aiReply);
+      return ctx.reply(aiReply);
+    }
+
+    ctx.reply('Samajh nahi aaya 🤔 /help likhein commands dekhne ke liye.');
+  } catch (e) {
+    console.error('❌ Text handler me error:', e.message);
+    ctx.reply('⚠️ Kuch technical dikkat aa gayi. Dobara try karein.');
+  }
+});
+
+// ================= STARTUP =================
+async function main() {
+  console.log('⏳ Supabase se data load ho raha hai...');
+  config = await loadConfig();
+  schedules = await loadSchedules();
+  schedules.forEach(startScheduleTask);
+  console.log(`✅ ${schedules.length} schedule(s) load ho gaye.`);
+
+  await bot.launch();
+  console.log('🚀 Bot start ho gaya! Telegram par jaake test karein.');
+
+  cron.schedule('0 3 * * *', () => {
+    cleanupOldHistory();
+    console.log('🧹 Purani chat history clean kar di gayi.');
+  });
+}
+
+main().catch((e) => {
+  console.error('❌ Bot start nahi ho paaya:', e.message);
+  process.exit(1);
+});
+
+process.once('SIGINT', () => bot.stop('SIGINT'));
+process.once('SIGTERM', () => bot.stop('SIGTERM'));
