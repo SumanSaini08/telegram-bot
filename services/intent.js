@@ -25,9 +25,9 @@ async function parseIntent(userMessage, history = []) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         temperature: 0,
-        max_tokens: 250,
+        max_tokens: 300,
         messages: [
           {
             role: 'system',
@@ -49,7 +49,7 @@ Sabse pehle yeh decide karo: user **apna khud ka exact text** post karwana chaht
 - Agar user ne EXACT poora text bataya hai jo hu-ba-hu post hona chahiye (jaise "yeh post karo: Naya update aa gaya hai") -> action="postnow" (ya "schedule" agar time diya hai), aur "message" me wahi exact text.
 - Agar user ne sirf ek TOPIC/CATEGORY bataya hai aur seedha turant post karne ko bola hai (jaise "banking jobs ka update abhi post karo") -> bot ko khud search karke real vacancies post karni hain:
   - Turant chahiye to action="jobpostnow"
-  - Kisi time/roz chahiye to action="jobschedule" (hour/minute zaroori, day/month sirf ek-baar wale case me)
+  - Kisi time/roz chahiye to action="jobschedule"
   - Dono case me "query" field me sirf topic ke keywords do (jaise "banking jobs India 2026"), "message" null rakho
 
 RELATIVE DELAY - EK BAAR (one-time, seconds/minutes/hours):
@@ -67,7 +67,7 @@ VAGUE TIME-OF-DAY (exact time nahi, bas "shaam ko", "raat ko" jaisa bola ho):
 - Agar sirf "aaj" ke context me bola (ek baar) -> day aur month aaj ki date se bharo. Agar "roz" bola -> day/month null
 
 - Agar (is message ya pichli baatcheet milakar) abhi tak clear nahi hai ki exact text chahiye ya topic-search -> action="chat"
-- "message" field sirf tab bharo jab exact literal text pata ho (jobpostnow/jobschedule/search/confirmpost me hamesha null rahega)`,
+- "message" field sirf tab bharo jab exact literal text pata ho (jobpostnow/jobschedule/search/confirmpost/cancelschedule me hamesha null rahega)`,
           },
           { role: 'user', content: userMessage },
         ],
