@@ -625,8 +625,26 @@ async function main() {
 
 main().catch((e) => {
   console.error('❌ Bot start nahi ho paaya:', e.message);
-  process.exit(1);
+  // Turant exit na karein - thoda wait karein taaki agar 409 conflict
+  // ki wajah se fail hua ho, to purani Telegram session release ho jaye
+  // (warna Render turant restart kar deta hai aur loop kabhi khatam nahi hota)
+  setTimeout(() => process.exit(1), 8000);
 });
 
-process.once('SIGINT', () => bot.stop('SIGINT'));
-process.once('SIGTERM', () => bot.stop('SIGTERM'));
+// Bot.stop() sirf tabhi call karein jab bot sach me launch ho chuka ho -
+// warna "Bot is not running!" crash aata hai jo restart-loop create karta hai
+process.once('SIGINT', () => {
+  try {
+    bot.stop('SIGINT');
+  } catch (e) {
+    console.error('SIGINT stop skip:', e.message);
+  }
+});
+process.once('SIGTERM', () => {
+  try {
+    bot.stop('SIGTERM');
+  } catch (e) {
+    console.error('SIGTERM stop skip:', e.message);
+  }
+});
+
